@@ -1,5 +1,7 @@
 # 文本加解密（FENC 网页版）
 
+在线地址：https://jinbo-pro.github.io/txt-enc-page/
+
 纯前端文本加解密工具，所有加解密均在浏览器本地完成，不上传任何数据。密码学协议与原项目 `file-encryption` 的 FENC v1 密码方式完全一致，文本密文可双向互通。
 
 原项目（Electron 桌面客户端 / uTools 插件，支持文件加解密、改密、哈希校验、密钥管理等功能）：
@@ -27,6 +29,20 @@ pnpm dev      # 本地开发
 pnpm build    # 构建到 dist
 pnpm preview  # 预览构建产物
 ```
+
+## 部署到 GitHub Pages
+
+项目已配置 GitHub Actions 自动部署，工作流文件为 `.github/workflows/deploy.yml`。
+
+- 触发方式：向 GitHub 仓库的 `master` 分支 push 代码后自动触发构建并发布，也可在 Actions 页面手动触发
+- 构建流程：安装依赖 → `pnpm build` → 上传 `dist` 目录 → 发布到 GitHub Pages
+- 线上地址：https://jinbo-pro.github.io/txt-enc-page/
+
+```bash
+git push github master
+```
+
+首次部署需确认仓库的 Settings → Pages → Build and deployment 中 Source 为 **GitHub Actions**（工作流会尝试自动启用）。
 
 ## 技术栈
 
