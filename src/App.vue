@@ -60,7 +60,13 @@ const iconButtonClass =
         <div>
           <h1 class="text-xl font-bold tracking-tight text-[#176b4d] sm:text-2xl">文本加解密</h1>
           <p class="mt-1 text-sm leading-6 text-[#6b7472]">
-            基于 FENC v1 协议，与原项目文本密文双向互通
+            基于 FENC v1 协议，与<a
+              href="https://github.com/jinbo-pro/file-encryption"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-[#176b4d] underline underline-offset-2 transition hover:text-[#12573e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b4d]"
+              >原项目</a
+            >文本密文双向互通
           </p>
         </div>
         <div
@@ -310,7 +316,17 @@ const iconButtonClass =
       </main>
 
       <footer class="px-1 text-center text-xs leading-5 text-[#8a9390]">
-        所有加解密均在浏览器本地完成，不会上传任何数据 · 加密固定使用 Gzip 压缩与标准 scrypt 档位
+        <p>所有加解密均在浏览器本地完成，不会上传任何数据 · 加密固定使用 Gzip 压缩与标准 scrypt 档位</p>
+        <p class="mt-1">
+          <a
+            href="https://github.com/jinbo-pro/txt-enc-page"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-[#5c6763] underline-offset-2 transition hover:text-[#176b4d] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b4d]"
+          >
+            GitHub：https://github.com/jinbo-pro/txt-enc-page
+          </a>
+        </p>
       </footer>
     </div>
 
