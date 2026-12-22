@@ -54,10 +54,10 @@ const iconButtonClass =
 <template>
   <div class="min-h-svh bg-[radial-gradient(circle_at_top,_#e8f3ee_0,_#f4f6f5_42%)]">
     <div
-      class="mx-auto flex w-full max-w-[1100px] flex-col gap-4 px-4 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:gap-5 sm:px-6 sm:pt-8"
+      class="mx-auto flex w-full max-w-[1100px] flex-col gap-4 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:gap-5 sm:px-6 sm:pt-8"
     >
       <header class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+        <div class="hidden sm:block">
           <h1 class="text-xl font-bold tracking-tight text-[#176b4d] sm:text-2xl">文本加解密</h1>
           <p class="mt-1 text-sm leading-6 text-[#6b7472]">
             基于 FENC v1 协议，与<a
@@ -70,7 +70,7 @@ const iconButtonClass =
           </p>
         </div>
         <div
-          class="inline-flex items-center gap-1.5 self-start rounded-full bg-[#e3f0eb] px-3 py-1 text-xs font-medium text-[#176b4d] sm:self-auto"
+          class="hidden items-center gap-1.5 self-start rounded-full bg-[#e3f0eb] px-3 py-1 text-xs font-medium text-[#176b4d] sm:inline-flex sm:self-auto"
         >
           <svg
             viewBox="0 0 24 24"
@@ -327,6 +327,18 @@ const iconButtonClass =
             GitHub：https://github.com/jinbo-pro/txt-enc-page
           </a>
         </p>
+        <div class="mt-4 sm:hidden">
+          <h2 class="text-lg font-bold tracking-tight text-[#176b4d]">文本加解密</h2>
+          <p class="mt-1 text-sm leading-6 text-[#6b7472]">
+            基于 FENC v1 协议，与<a
+              href="https://github.com/jinbo-pro/file-encryption"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-[#176b4d] underline underline-offset-2 transition hover:text-[#12573e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b4d]"
+              >原项目</a
+            >文本密文双向互通
+          </p>
+        </div>
       </footer>
     </div>
 

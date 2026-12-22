@@ -30,10 +30,10 @@ function onInput(event) {
       :placeholder="placeholder"
       :readonly="readonly"
       :disabled="disabled"
-      rows="8"
+      rows="4"
       spellcheck="false"
       autocomplete="off"
-      class="block min-h-44 w-full resize-y rounded-xl border border-[#dfe4e2] bg-white px-3.5 py-3 text-[15px] leading-6 text-[#1f2428] outline-none transition placeholder:text-[#9aa3a0] focus:border-[#176b4d] focus:ring-2 focus:ring-[#176b4d]/15 disabled:cursor-not-allowed disabled:bg-[#f7f9f8] disabled:text-[#6b7472] sm:min-h-52"
+      class="block w-full resize-y rounded-xl border border-[#dfe4e2] bg-white px-3.5 py-3 text-[15px] leading-6 text-[#1f2428] outline-none transition placeholder:text-[#9aa3a0] focus:border-[#176b4d] focus:ring-2 focus:ring-[#176b4d]/15 disabled:cursor-not-allowed disabled:bg-[#f7f9f8] disabled:text-[#6b7472]"
       :class="[
         readonly ? 'bg-[#fafbfb] font-mono text-[13.5px]' : '',
         readonly && mono ? 'break-all' : '',
