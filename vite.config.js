@@ -8,5 +8,6 @@ export default defineConfig({
   plugins: [vue(), tailwindcss()],
   server: {
     port: 28081,
+    host: '0.0.0.0',
   },
 })

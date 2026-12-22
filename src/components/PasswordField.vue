@@ -16,7 +16,7 @@ function onInput(event) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-2">
+  <div class="flex flex-col gap-1.5 sm:gap-2">
     <label for="crypto-password" class="text-sm font-semibold text-[#2f363d]">密码</label>
     <div class="relative">
       <input

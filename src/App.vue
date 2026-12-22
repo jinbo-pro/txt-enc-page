@@ -1,6 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
-import ModeSwitch from './components/ModeSwitch.vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import PasswordField from './components/PasswordField.vue'
 import TextPanel from './components/TextPanel.vue'
 import { useTextCrypto } from './composables/useTextCrypto.js'
@@ -16,6 +15,8 @@ const {
   error,
   notice,
   metadata,
+  compressionEnabled,
+  scryptProfile,
   isEncrypt,
   inputBytes,
   isOverLimit,
@@ -29,6 +30,57 @@ const {
 } = useTextCrypto()
 
 const fileInput = ref(null)
+const activeTab = ref('encrypt')
+const keyboardOpen = ref(false)
+let baseViewportHeight = 0
+let editableFocused = false
+
+function updateKeyboardState() {
+  const height = window.visualViewport?.height ?? window.innerHeight
+  if (!height) return
+  if (!baseViewportHeight || height > baseViewportHeight) baseViewportHeight = height
+  keyboardOpen.value = editableFocused && baseViewportHeight - height > 120
+}
+
+function handleFocusIn(event) {
+  const target = event.target
+  if (target instanceof HTMLElement && target.matches('input, textarea')) {
+    editableFocused = true
+    updateKeyboardState()
+  }
+}
+
+function handleFocusOut() {
+  editableFocused = false
+  keyboardOpen.value = false
+}
+
+onMounted(() => {
+  window.visualViewport?.addEventListener('resize', updateKeyboardState)
+  window.addEventListener('resize', updateKeyboardState)
+  document.addEventListener('focusin', handleFocusIn)
+  document.addEventListener('focusout', handleFocusOut)
+  updateKeyboardState()
+})
+
+onBeforeUnmount(() => {
+  window.visualViewport?.removeEventListener('resize', updateKeyboardState)
+  window.removeEventListener('resize', updateKeyboardState)
+  document.removeEventListener('focusin', handleFocusIn)
+  document.removeEventListener('focusout', handleFocusOut)
+})
+
+const SCRYPT_DESCRIPTIONS = {
+  performance: '速度最快，适合低性能设备',
+  standard: '安全与速度均衡',
+  secure: '最慢，抗暴力破解更强',
+}
+
+function selectTab(tab) {
+  if (processing.value || activeTab.value === tab) return
+  activeTab.value = tab
+  if (tab !== 'settings') mode.value = tab
+}
 
 function triggerUpload() {
   if (processing.value) return
@@ -54,10 +106,10 @@ const iconButtonClass =
 <template>
   <div class="min-h-svh bg-[radial-gradient(circle_at_top,_#e8f3ee_0,_#f4f6f5_42%)]">
     <div
-      class="mx-auto flex w-full max-w-[1100px] flex-col gap-4 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:gap-5 sm:px-6 sm:pt-8"
+      class="mx-auto flex w-full max-w-[1100px] flex-col gap-3 px-3 pt-3 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:gap-5 sm:px-6 sm:pt-8"
     >
-      <header class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div class="hidden sm:block">
+      <header class="hidden sm:flex sm:flex-row sm:items-end sm:justify-between">
+        <div>
           <h1 class="text-xl font-bold tracking-tight text-[#176b4d] sm:text-2xl">文本加解密</h1>
           <p class="mt-1 text-sm leading-6 text-[#6b7472]">
             基于 FENC v1 协议，与<a
@@ -90,12 +142,10 @@ const iconButtonClass =
       </header>
 
       <main
-        class="rounded-2xl border border-[#e1e7e4] bg-white p-4 shadow-[0_8px_30px_rgba(23,107,77,0.06)] sm:p-6"
+        class="rounded-2xl border border-[#e1e7e4] bg-white p-3 shadow-[0_8px_30px_rgba(23,107,77,0.06)] sm:p-6"
       >
-        <ModeSwitch v-model="mode" :disabled="processing" />
-
-        <form class="mt-5 grid min-w-0 gap-5" @submit.prevent="submit">
-          <div class="grid min-w-0 gap-5 lg:grid-cols-2 lg:gap-6">
+        <form v-if="activeTab !== 'settings'" class="grid min-w-0 gap-3 sm:gap-5" @submit.prevent="submit">
+          <div class="grid min-w-0 gap-3 sm:gap-5 lg:grid-cols-2 lg:gap-6">
             <TextPanel
               id="crypto-input"
               :label="isEncrypt ? '原始文本' : 'Base64 密文'"
@@ -226,10 +276,10 @@ const iconButtonClass =
             </TextPanel>
           </div>
 
-          <div class="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_220px] lg:items-start">
+          <div class="grid min-w-0 gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_220px] lg:items-start">
             <div class="min-w-0">
               <PasswordField v-model="password" :disabled="processing" @enter="canSubmit && submit()" />
-              <p class="mt-2 text-xs leading-5 text-[#7b8582]">
+              <p class="mt-1 text-xs leading-5 text-[#7b8582] sm:mt-2">
                 密码仅用于本次{{ isEncrypt ? '加密' : '解密' }}，不会被保存或上传。
               </p>
             </div>
@@ -313,34 +363,198 @@ const iconButtonClass =
             </button>
           </div>
         </form>
-      </main>
 
-      <footer class="px-1 text-center text-xs leading-5 text-[#8a9390]">
-        <p>所有加解密均在浏览器本地完成，不会上传任何数据 · 加密固定使用 Gzip 压缩与标准 scrypt 档位</p>
-        <p class="mt-1">
-          <a
-            href="https://github.com/jinbo-pro/txt-enc-page"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-[#5c6763] underline-offset-2 transition hover:text-[#176b4d] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b4d]"
+        <section v-else aria-label="设置" class="grid gap-5">
+          <div>
+            <h2 class="text-base font-semibold text-[#1f2a26]">加密设置</h2>
+            <p class="mt-1 text-xs leading-5 text-[#7b8582]">
+              以下选项仅作用于加密；解密时会自动按密文中的参数处理。
+            </p>
+          </div>
+
+          <div
+            class="flex items-center justify-between gap-4 rounded-xl border border-[#e1e7e4] px-4 py-3.5"
           >
-            GitHub：https://github.com/jinbo-pro/txt-enc-page
-          </a>
-        </p>
-        <div class="mt-4 sm:hidden">
-          <h2 class="text-lg font-bold tracking-tight text-[#176b4d]">文本加解密</h2>
-          <p class="mt-1 text-sm leading-6 text-[#6b7472]">
-            基于 FENC v1 协议，与<a
-              href="https://github.com/jinbo-pro/file-encryption"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="text-[#176b4d] underline underline-offset-2 transition hover:text-[#12573e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b4d]"
-              >原项目</a
-            >文本密文双向互通
-          </p>
-        </div>
-      </footer>
+            <div class="min-w-0">
+              <p class="text-sm font-medium text-[#1f2a26]">压缩内容</p>
+              <p class="mt-0.5 text-xs leading-5 text-[#7b8582]">
+                使用 Gzip 压缩明文，可减小密文体积
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="compressionEnabled"
+              aria-label="压缩内容"
+              :disabled="processing"
+              class="relative h-6 w-11 shrink-0 rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b4d] disabled:cursor-not-allowed disabled:opacity-60"
+              :class="compressionEnabled ? 'bg-[#176b4d]' : 'bg-[#c8d2ce]'"
+              @click="compressionEnabled = !compressionEnabled"
+            >
+              <span
+                class="absolute top-0.5 size-5 rounded-full bg-white shadow-sm transition-all"
+                :class="compressionEnabled ? 'left-[22px]' : 'left-0.5'"
+              ></span>
+            </button>
+          </div>
+
+          <div>
+            <p class="text-sm font-medium text-[#1f2a26]">scrypt 档位</p>
+            <p class="mt-0.5 text-xs leading-5 text-[#7b8582]">
+              决定密钥派生强度，档位越高越安全但加密越慢
+            </p>
+            <div role="radiogroup" aria-label="scrypt 档位" class="mt-2 grid gap-2 sm:grid-cols-3">
+              <button
+                v-for="(profile, key) in SCRYPT_PROFILES"
+                :key="key"
+                type="button"
+                role="radio"
+                :aria-checked="scryptProfile === Number(key)"
+                :disabled="processing"
+                class="rounded-xl border px-3.5 py-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b4d] disabled:cursor-not-allowed disabled:opacity-60"
+                :class="
+                  scryptProfile === Number(key)
+                    ? 'border-[#176b4d] bg-[#eef5f2]'
+                    : 'border-[#e1e7e4] hover:border-[#b9cbc4] hover:bg-[#f7faf8]'
+                "
+                @click="scryptProfile = Number(key)"
+              >
+                <span class="flex items-center gap-1.5">
+                  <span class="text-sm font-semibold text-[#1f2a26]">{{ profile.label }}</span>
+                  <span class="text-xs text-[#7b8582]">{{ profile.name }}</span>
+                  <svg
+                    v-if="scryptProfile === Number(key)"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="ml-auto size-4 text-[#176b4d]"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                </span>
+                <span class="mt-1 block text-xs leading-5 text-[#6b7472]">
+                  {{ SCRYPT_DESCRIPTIONS[profile.name] }}（logN={{ profile.logN }}）
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div class="border-t border-[#e1e7e4] pt-4 text-xs leading-5 text-[#8a9390]">
+            <p>所有加解密均在浏览器本地完成，不会上传任何数据。</p>
+            <p class="mt-1">
+              基于 FENC v1 协议，与<a
+                href="https://github.com/jinbo-pro/file-encryption"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-[#5c6763] underline-offset-2 transition hover:text-[#176b4d] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b4d]"
+                >原项目</a
+              >文本密文双向互通。
+            </p>
+            <p class="mt-1">
+              <a
+                href="https://github.com/jinbo-pro/txt-enc-page"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-[#5c6763] underline-offset-2 transition hover:text-[#176b4d] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b4d]"
+              >
+                GitHub：https://github.com/jinbo-pro/txt-enc-page
+              </a>
+            </p>
+          </div>
+        </section>
+      </main>
     </div>
+
+    <nav
+      :aria-hidden="keyboardOpen"
+      class="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-all duration-200"
+      :class="keyboardOpen ? 'invisible translate-y-full opacity-0' : 'visible translate-y-0 opacity-100'"
+    >
+      <div
+        role="tablist"
+        aria-label="功能切换"
+        class="pointer-events-auto grid w-full max-w-sm grid-cols-3 gap-1 rounded-2xl border border-[#e1e7e4] bg-white/90 p-1.5 shadow-[0_10px_30px_rgba(23,107,77,0.18)] backdrop-blur-md"
+      >
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'encrypt'"
+          :disabled="processing"
+          class="flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b4d] disabled:cursor-not-allowed disabled:opacity-60"
+          :class="activeTab === 'encrypt' ? 'bg-[#176b4d] text-white shadow-sm' : 'text-[#5c6763] hover:bg-[#eef5f2]'"
+          @click="selectTab('encrypt')"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="size-5"
+            aria-hidden="true"
+          >
+            <rect x="5" y="10.5" width="14" height="9.5" rx="2" />
+            <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+          </svg>
+          加密
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'decrypt'"
+          :disabled="processing"
+          class="flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b4d] disabled:cursor-not-allowed disabled:opacity-60"
+          :class="activeTab === 'decrypt' ? 'bg-[#176b4d] text-white shadow-sm' : 'text-[#5c6763] hover:bg-[#eef5f2]'"
+          @click="selectTab('decrypt')"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="size-5"
+            aria-hidden="true"
+          >
+            <rect x="5" y="10.5" width="14" height="9.5" rx="2" />
+            <path d="M8 10.5V8a4 4 0 0 1 7.5-2" />
+          </svg>
+          解密
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'settings'"
+          :disabled="processing"
+          class="flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b4d] disabled:cursor-not-allowed disabled:opacity-60"
+          :class="activeTab === 'settings' ? 'bg-[#176b4d] text-white shadow-sm' : 'text-[#5c6763] hover:bg-[#eef5f2]'"
+          @click="selectTab('settings')"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="size-5"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+            />
+          </svg>
+          设置
+        </button>
+      </div>
+    </nav>
 
     <div class="pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4">
       <Transition

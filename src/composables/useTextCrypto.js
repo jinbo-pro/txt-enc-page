@@ -1,5 +1,9 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { MAX_INPUT_BYTES } from '../crypto/config.js'
+import {
+  MAX_INPUT_BYTES,
+  DEFAULT_COMPRESSION_TYPE,
+  DEFAULT_SCRYPT_PROFILE,
+} from '../crypto/config.js'
 
 const encoder = new TextEncoder()
 
@@ -22,6 +26,8 @@ export function useTextCrypto() {
   const error = ref('')
   const notice = ref('')
   const metadata = ref(null)
+  const compressionEnabled = ref(true)
+  const scryptProfile = ref(DEFAULT_SCRYPT_PROFILE)
 
   let worker = null
   let requestId = 0
@@ -132,7 +138,12 @@ export function useTextCrypto() {
     metadata.value = null
     try {
       const result = isEncrypt.value
-        ? await runWorker('encrypt', { text: inputText.value, password: password.value })
+        ? await runWorker('encrypt', {
+            text: inputText.value,
+            password: password.value,
+            compressionType: compressionEnabled.value ? DEFAULT_COMPRESSION_TYPE : 2,
+            scryptProfile: scryptProfile.value,
+          })
         : await runWorker('decrypt', { text: inputText.value, password: password.value })
       outputText.value = result.text
       metadata.value = result
@@ -213,6 +224,8 @@ export function useTextCrypto() {
     error,
     notice,
     metadata,
+    compressionEnabled,
+    scryptProfile,
     isEncrypt,
     inputBytes,
     isOverLimit,
