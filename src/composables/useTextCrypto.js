@@ -4,6 +4,7 @@ import {
   DEFAULT_COMPRESSION_TYPE,
   DEFAULT_SCRYPT_PROFILE,
 } from '../crypto/config.js'
+import { t, translateError } from '../i18n/index.js'
 
 const encoder = new TextEncoder()
 
@@ -23,8 +24,8 @@ export function useTextCrypto() {
   const outputText = ref('')
   const password = ref('')
   const processing = ref(false)
-  const error = ref('')
-  const notice = ref('')
+  const errorState = ref(null)
+  const noticeState = ref(null)
   const metadata = ref(null)
   const compressionEnabled = ref(true)
   const scryptProfile = ref(DEFAULT_SCRYPT_PROFILE)
@@ -33,6 +34,16 @@ export function useTextCrypto() {
   let requestId = 0
   let noticeTimer = null
 
+  const error = computed(() => {
+    const state = errorState.value
+    if (!state) return ''
+    return state.key ? t(state.key, state.params) : translateError(state)
+  })
+  const notice = computed(() => {
+    const state = noticeState.value
+    if (!state) return ''
+    return state.key ? t(state.key, state.params) : state.text || ''
+  })
   const isEncrypt = computed(() => mode.value === 'encrypt')
   const inputBytes = computed(() => byteLength(inputText.value))
   const isOverLimit = computed(() => inputBytes.value > MAX_INPUT_BYTES)
@@ -67,7 +78,7 @@ export function useTextCrypto() {
         if (event.data.ok) resolve(event.data.result)
         else {
           reject(
-            Object.assign(new Error(event.data.error?.message || '处理失败，请重试'), {
+            Object.assign(new Error(event.data.error?.message || t('error.processFailed')), {
               code: event.data.error?.code,
             }),
           )
@@ -77,7 +88,9 @@ export function useTextCrypto() {
         currentWorker.removeEventListener('message', onMessage)
         currentWorker.removeEventListener('error', onError)
         terminateWorker()
-        reject(new Error('处理组件运行失败，请刷新页面后重试'))
+        reject(
+          Object.assign(new Error(t('error.code.WORKER_FAILED')), { code: 'WORKER_FAILED' }),
+        )
       }
       currentWorker.addEventListener('message', onMessage)
       currentWorker.addEventListener('error', onError)
@@ -85,16 +98,20 @@ export function useTextCrypto() {
     })
   }
 
-  function showNotice(text) {
-    notice.value = text
+  function showNotice(key, params) {
+    noticeState.value = { key, params }
     if (noticeTimer) clearTimeout(noticeTimer)
     noticeTimer = setTimeout(() => {
-      notice.value = ''
+      noticeState.value = null
     }, 2000)
   }
 
+  function setErrorKey(key, params) {
+    errorState.value = { key, params }
+  }
+
   function clearError() {
-    error.value = ''
+    errorState.value = null
   }
 
   function clearAll() {
@@ -102,7 +119,7 @@ export function useTextCrypto() {
     inputText.value = ''
     outputText.value = ''
     metadata.value = null
-    error.value = ''
+    errorState.value = null
   }
 
   watch(mode, () => {
@@ -110,27 +127,27 @@ export function useTextCrypto() {
     outputText.value = ''
     password.value = ''
     metadata.value = null
-    error.value = ''
-    notice.value = ''
+    errorState.value = null
+    noticeState.value = null
   })
 
   watch([inputText, password], () => {
-    if (error.value) error.value = ''
+    if (errorState.value) errorState.value = null
   })
 
   async function submit() {
     if (processing.value) return
-    error.value = ''
+    errorState.value = null
     if (!inputText.value) {
-      error.value = isEncrypt.value ? '请输入要加密的文本' : '请输入 Base64 密文'
+      setErrorKey(isEncrypt.value ? 'error.inputEncryptRequired' : 'error.inputDecryptRequired')
       return
     }
     if (!password.value) {
-      error.value = '请输入密码'
+      setErrorKey('error.passwordRequired')
       return
     }
     if (isOverLimit.value) {
-      error.value = '输入内容不能超过 5MB'
+      setErrorKey('error.inputTooLarge')
       return
     }
     processing.value = true
@@ -147,9 +164,10 @@ export function useTextCrypto() {
         : await runWorker('decrypt', { text: inputText.value, password: password.value })
       outputText.value = result.text
       metadata.value = result
-      showNotice(result.text === '' ? '解密结果为空' : isEncrypt.value ? '加密完成' : '解密完成')
+      if (result.text === '') showNotice('notice.decryptedEmpty')
+      else showNotice(isEncrypt.value ? 'notice.encrypted' : 'notice.decrypted')
     } catch (err) {
-      error.value = err?.message || '处理失败，请重试'
+      errorState.value = err?.code || err?.message ? err : { key: 'error.processFailed' }
     } finally {
       processing.value = false
     }
@@ -157,40 +175,40 @@ export function useTextCrypto() {
 
   async function loadFile(file) {
     if (processing.value) return
-    error.value = ''
+    errorState.value = null
     if (!file) return
     if (!/\.txt$/i.test(file.name)) {
-      error.value = '仅支持上传 TXT 文件'
+      setErrorKey('error.txtOnly')
       return
     }
     if (file.size > MAX_INPUT_BYTES) {
-      error.value = '文件大小不能超过 5MB'
+      setErrorKey('error.fileTooLarge')
       return
     }
     try {
       const raw = await file.text()
       const text = raw.replace(/^\uFEFF/, '')
       if (byteLength(text) > MAX_INPUT_BYTES) {
-        error.value = '文件内容不能超过 5MB'
+        setErrorKey('error.fileContentTooLarge')
         return
       }
       inputText.value = text
       outputText.value = ''
       metadata.value = null
-      showNotice(`已读取 ${file.name}`)
+      showNotice('notice.fileLoaded', { name: file.name })
     } catch {
-      error.value = '读取文件失败，请重试'
+      setErrorKey('error.fileReadFailed')
     }
   }
 
   async function copyOutput() {
     if (!outputText.value) return
-    error.value = ''
+    errorState.value = null
     try {
       await navigator.clipboard.writeText(outputText.value)
-      showNotice('已复制')
+      showNotice('notice.copied')
     } catch {
-      error.value = '复制失败，请手动复制'
+      setErrorKey('error.copyFailed')
     }
   }
 
@@ -207,7 +225,7 @@ export function useTextCrypto() {
     link.click()
     link.remove()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-    showNotice('已开始下载')
+    showNotice('notice.downloadStarted')
   }
 
   onBeforeUnmount(() => {

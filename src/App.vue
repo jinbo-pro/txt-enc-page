@@ -3,8 +3,9 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import PasswordField from './components/PasswordField.vue'
 import TextPanel from './components/TextPanel.vue'
 import { useTextCrypto } from './composables/useTextCrypto.js'
-import { COMPRESSION_LABELS, SCRYPT_PROFILES } from './crypto/config.js'
+import { SCRYPT_PROFILES } from './crypto/config.js'
 import { formatBytes } from './utils/limits.js'
+import { LOCALE_OPTIONS, locale, setLocale, t } from './i18n/index.js'
 
 const {
   mode,
@@ -70,12 +71,6 @@ onBeforeUnmount(() => {
   document.removeEventListener('focusout', handleFocusOut)
 })
 
-const SCRYPT_DESCRIPTIONS = {
-  performance: '速度最快，适合低性能设备',
-  standard: '安全与速度均衡',
-  secure: '最慢，抗暴力破解更强',
-}
-
 function selectTab(tab) {
   if (processing.value || activeTab.value === tab) return
   activeTab.value = tab
@@ -94,8 +89,14 @@ async function onFileChange(event) {
 }
 
 const sizeText = computed(() => `${formatBytes(inputBytes.value)} / 5 MB`)
-const compressionLabel = computed(() => COMPRESSION_LABELS[metadata.value?.compressionType] || '')
-const scryptLabel = computed(() => SCRYPT_PROFILES[metadata.value?.scryptProfile]?.label || '')
+const compressionLabel = computed(() => {
+  const type = metadata.value?.compressionType
+  return type === undefined || type === null ? '' : t(`compression.type.${type}`)
+})
+const scryptLabel = computed(() => {
+  const profile = SCRYPT_PROFILES[metadata.value?.scryptProfile]
+  return profile ? t(`scrypt.${profile.name}.label`) : ''
+})
 
 const actionButtonClass =
   'inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[13px] font-medium text-[#176b4d] transition hover:bg-[#eef5f2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b4d] disabled:cursor-not-allowed disabled:text-[#b3bcb9] disabled:hover:bg-transparent'
@@ -110,15 +111,15 @@ const iconButtonClass =
     >
       <header class="hidden sm:flex sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 class="text-xl font-bold tracking-tight text-[#176b4d] sm:text-2xl">文本加解密</h1>
+          <h1 class="text-xl font-bold tracking-tight text-[#176b4d] sm:text-2xl">{{ t('header.title') }}</h1>
           <p class="mt-1 text-sm leading-6 text-[#6b7472]">
-            基于 FENC v1 协议，与<a
+            {{ t('header.subtitlePrefix') }}<a
               href="https://github.com/jinbo-pro/file-encryption"
               target="_blank"
               rel="noopener noreferrer"
               class="text-[#176b4d] underline underline-offset-2 transition hover:text-[#12573e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b4d]"
-              >原项目</a
-            >文本密文双向互通
+              >{{ t('header.subtitleLink') }}</a
+            >{{ t('header.subtitleSuffix') }}
           </p>
         </div>
         <div
@@ -137,7 +138,7 @@ const iconButtonClass =
             <path d="M12 3l7 3v5c0 4.4-2.9 8.3-7 9.5C7.9 19.3 5 15.4 5 11V6l7-3Z" />
             <path d="M9.5 12l1.8 1.8L15 10" />
           </svg>
-          本地处理 · 不上传
+          {{ t('header.localOnly') }}
         </div>
       </header>
 
@@ -148,9 +149,9 @@ const iconButtonClass =
           <div class="grid min-w-0 gap-3 sm:gap-5 lg:grid-cols-2 lg:gap-6">
             <TextPanel
               id="crypto-input"
-              :label="isEncrypt ? '原始文本' : 'Base64 密文'"
+              :label="isEncrypt ? t('input.labelEncrypt') : t('input.labelDecrypt')"
               v-model="inputText"
-              :placeholder="isEncrypt ? '输入要加密的文本' : '输入 Base64 密文'"
+              :placeholder="isEncrypt ? t('input.placeholderEncrypt') : t('input.placeholderDecrypt')"
               :disabled="processing"
             >
               <template #actions>
@@ -169,13 +170,13 @@ const iconButtonClass =
                     <path d="M7.5 8.5L12 4l4.5 4.5" />
                     <path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16" />
                   </svg>
-                  上传 TXT
+                  {{ t('input.upload') }}
                 </button>
                 <button
                   type="button"
                   :class="iconButtonClass"
-                  aria-label="清空输入"
-                  title="清空"
+                  :aria-label="t('input.clearAria')"
+                  :title="t('input.clear')"
                   :disabled="!inputText || processing"
                   @click="clearAll"
                 >
@@ -199,7 +200,7 @@ const iconButtonClass =
               </template>
               <template #footer>
                 <span :class="isOverLimit ? 'font-semibold text-red-600' : ''">{{ sizeText }}</span>
-                <span v-if="isOverLimit" class="text-red-600">已超出 5MB 限制</span>
+                <span v-if="isOverLimit" class="text-red-600">{{ t('input.overLimit') }}</span>
               </template>
             </TextPanel>
             <input
@@ -212,9 +213,9 @@ const iconButtonClass =
 
             <TextPanel
               id="crypto-output"
-              :label="isEncrypt ? 'Base64 密文' : '解密结果'"
+              :label="isEncrypt ? t('input.labelDecrypt') : t('output.labelDecrypt')"
               :model-value="outputText"
-              placeholder="处理结果"
+              :placeholder="t('output.placeholder')"
               readonly
               mono
             >
@@ -238,7 +239,7 @@ const iconButtonClass =
                     <rect x="8.5" y="8.5" width="11" height="11" rx="2" />
                     <path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2" />
                   </svg>
-                  复制
+                  {{ t('output.copy') }}
                 </button>
                 <button
                   type="button"
@@ -260,7 +261,7 @@ const iconButtonClass =
                     <path d="M7.5 10.5L12 15l4.5-4.5" />
                     <path d="M4 19h16" />
                   </svg>
-                  下载 TXT
+                  {{ t('output.download') }}
                 </button>
               </template>
               <template #footer>
@@ -271,7 +272,7 @@ const iconButtonClass =
                     <span class="rounded bg-[#eef3f1] px-1.5 py-0.5 text-[#5c6763]">scrypt {{ scryptLabel }}</span>
                   </span>
                 </template>
-                <span v-else>0 字符</span>
+                <span v-else>{{ t('output.charCount') }}</span>
               </template>
             </TextPanel>
           </div>
@@ -280,7 +281,7 @@ const iconButtonClass =
             <div class="min-w-0">
               <PasswordField v-model="password" :disabled="processing" @enter="canSubmit && submit()" />
               <p class="mt-1 text-xs leading-5 text-[#7b8582] sm:mt-2">
-                密码仅用于本次{{ isEncrypt ? '加密' : '解密' }}，不会被保存或上传。
+                {{ t(isEncrypt ? 'password.noteEncrypt' : 'password.noteDecrypt') }}
               </p>
             </div>
             <button
@@ -318,7 +319,11 @@ const iconButtonClass =
                   <path d="M8 10.5V8a4 4 0 0 1 7.5-2" />
                 </template>
               </svg>
-              {{ processing ? '正在处理…' : isEncrypt ? '开始加密' : '开始解密' }}
+              {{
+                processing
+                  ? t('submit.processing')
+                  : t(isEncrypt ? 'submit.encrypt' : 'submit.decrypt')
+              }}
             </button>
           </div>
 
@@ -345,7 +350,7 @@ const iconButtonClass =
             <button
               type="button"
               class="ml-auto shrink-0 rounded p-0.5 text-red-400 transition hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-              aria-label="关闭错误提示"
+              :aria-label="t('error.dismiss')"
               @click="clearError"
             >
               <svg
@@ -364,11 +369,11 @@ const iconButtonClass =
           </div>
         </form>
 
-        <section v-else aria-label="设置" class="grid gap-5">
+        <section v-else :aria-label="t('settings.aria')" class="grid gap-5">
           <div>
-            <h2 class="text-base font-semibold text-[#1f2a26]">加密设置</h2>
+            <h2 class="text-base font-semibold text-[#1f2a26]">{{ t('settings.title') }}</h2>
             <p class="mt-1 text-xs leading-5 text-[#7b8582]">
-              以下选项仅作用于加密；解密时会自动按密文中的参数处理。
+              {{ t('settings.description') }}
             </p>
           </div>
 
@@ -376,16 +381,16 @@ const iconButtonClass =
             class="flex items-center justify-between gap-4 rounded-xl border border-[#e1e7e4] px-4 py-3.5"
           >
             <div class="min-w-0">
-              <p class="text-sm font-medium text-[#1f2a26]">压缩内容</p>
+              <p class="text-sm font-medium text-[#1f2a26]">{{ t('settings.compression.title') }}</p>
               <p class="mt-0.5 text-xs leading-5 text-[#7b8582]">
-                使用 Gzip 压缩明文，可减小密文体积
+                {{ t('settings.compression.description') }}
               </p>
             </div>
             <button
               type="button"
               role="switch"
               :aria-checked="compressionEnabled"
-              aria-label="压缩内容"
+              :aria-label="t('settings.compression.title')"
               :disabled="processing"
               class="relative h-6 w-11 shrink-0 rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b4d] disabled:cursor-not-allowed disabled:opacity-60"
               :class="compressionEnabled ? 'bg-[#176b4d]' : 'bg-[#c8d2ce]'"
@@ -399,11 +404,15 @@ const iconButtonClass =
           </div>
 
           <div>
-            <p class="text-sm font-medium text-[#1f2a26]">scrypt 档位</p>
+            <p class="text-sm font-medium text-[#1f2a26]">{{ t('settings.scrypt.title') }}</p>
             <p class="mt-0.5 text-xs leading-5 text-[#7b8582]">
-              决定密钥派生强度，档位越高越安全但加密越慢
+              {{ t('settings.scrypt.description') }}
             </p>
-            <div role="radiogroup" aria-label="scrypt 档位" class="mt-2 grid gap-2 sm:grid-cols-3">
+            <div
+              role="radiogroup"
+              :aria-label="t('settings.scrypt.title')"
+              class="mt-2 grid gap-2 sm:grid-cols-3"
+            >
               <button
                 v-for="(profile, key) in SCRYPT_PROFILES"
                 :key="key"
@@ -420,7 +429,7 @@ const iconButtonClass =
                 @click="scryptProfile = Number(key)"
               >
                 <span class="flex items-center gap-1.5">
-                  <span class="text-sm font-semibold text-[#1f2a26]">{{ profile.label }}</span>
+                  <span class="text-sm font-semibold text-[#1f2a26]">{{ t(`scrypt.${profile.name}.label`) }}</span>
                   <span class="text-xs text-[#7b8582]">{{ profile.name }}</span>
                   <svg
                     v-if="scryptProfile === Number(key)"
@@ -437,22 +446,55 @@ const iconButtonClass =
                   </svg>
                 </span>
                 <span class="mt-1 block text-xs leading-5 text-[#6b7472]">
-                  {{ SCRYPT_DESCRIPTIONS[profile.name] }}（logN={{ profile.logN }}）
+                  {{ t(`scrypt.${profile.name}.description`) }}{{ t('settings.scrypt.logN', { logN: profile.logN }) }}
                 </span>
               </button>
             </div>
           </div>
 
+          <div class="border-t border-[#e1e7e4] pt-4">
+            <div class="flex items-center justify-between gap-4">
+              <div class="min-w-0">
+                <p class="text-sm font-medium text-[#1f2a26]">{{ t('settings.language.title') }}</p>
+                <p class="mt-0.5 text-xs leading-5 text-[#7b8582]">
+                  {{ t('settings.language.description') }}
+                </p>
+              </div>
+              <div
+                role="radiogroup"
+                :aria-label="t('settings.language.title')"
+                class="flex shrink-0 gap-1 rounded-xl bg-[#eef3f1] p-1"
+              >
+                <button
+                  v-for="option in LOCALE_OPTIONS"
+                  :key="option.value"
+                  type="button"
+                  role="radio"
+                  :aria-checked="locale === option.value"
+                  class="rounded-lg px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b4d]"
+                  :class="
+                    locale === option.value
+                      ? 'bg-white text-[#176b4d] shadow-sm'
+                      : 'text-[#5c6763] hover:text-[#176b4d]'
+                  "
+                  @click="setLocale(option.value)"
+                >
+                  {{ option.label }}
+                </button>
+              </div>
+            </div>
+          </div>
+
           <div class="border-t border-[#e1e7e4] pt-4 text-xs leading-5 text-[#8a9390]">
-            <p>所有加解密均在浏览器本地完成，不会上传任何数据。</p>
+            <p>{{ t('settings.footer.local') }}</p>
             <p class="mt-1">
-              基于 FENC v1 协议，与<a
+              {{ t('settings.footer.protocolPrefix') }}<a
                 href="https://github.com/jinbo-pro/file-encryption"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="text-[#5c6763] underline-offset-2 transition hover:text-[#176b4d] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b4d]"
-                >原项目</a
-              >文本密文双向互通。
+                >{{ t('settings.footer.protocolLink') }}</a
+              >{{ t('settings.footer.protocolSuffix') }}
             </p>
             <p class="mt-1">
               <a
@@ -476,7 +518,7 @@ const iconButtonClass =
     >
       <div
         role="tablist"
-        aria-label="功能切换"
+        :aria-label="t('tabs.aria')"
         class="pointer-events-auto grid w-full max-w-sm grid-cols-3 gap-1 rounded-2xl border border-[#e1e7e4] bg-white/90 p-1.5 shadow-[0_10px_30px_rgba(23,107,77,0.18)] backdrop-blur-md"
       >
         <button
@@ -501,7 +543,7 @@ const iconButtonClass =
             <rect x="5" y="10.5" width="14" height="9.5" rx="2" />
             <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
           </svg>
-          加密
+          {{ t('tabs.encrypt') }}
         </button>
         <button
           type="button"
@@ -525,7 +567,7 @@ const iconButtonClass =
             <rect x="5" y="10.5" width="14" height="9.5" rx="2" />
             <path d="M8 10.5V8a4 4 0 0 1 7.5-2" />
           </svg>
-          解密
+          {{ t('tabs.decrypt') }}
         </button>
         <button
           type="button"
@@ -551,7 +593,7 @@ const iconButtonClass =
               d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
             />
           </svg>
-          设置
+          {{ t('tabs.settings') }}
         </button>
       </div>
     </nav>

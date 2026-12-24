@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue'
+import { t } from '../i18n/index.js'
 
 defineProps({
   modelValue: { type: String, default: '' },
@@ -17,14 +18,14 @@ function onInput(event) {
 
 <template>
   <div class="flex flex-col gap-1.5 sm:gap-2">
-    <label for="crypto-password" class="text-sm font-semibold text-[#2f363d]">密码</label>
+    <label for="crypto-password" class="text-sm font-semibold text-[#2f363d]">{{ t('password.label') }}</label>
     <div class="relative">
       <input
         id="crypto-password"
         :type="visible ? 'text' : 'password'"
         :value="modelValue"
         :disabled="disabled"
-        placeholder="请输入密码"
+        :placeholder="t('password.placeholder')"
         autocomplete="off"
         autocapitalize="off"
         spellcheck="false"
@@ -36,7 +37,7 @@ function onInput(event) {
         type="button"
         class="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-[#7b8582] transition hover:text-[#176b4d] focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#176b4d] disabled:cursor-not-allowed"
         :disabled="disabled"
-        :aria-label="visible ? '隐藏密码' : '显示密码'"
+        :aria-label="visible ? t('password.hide') : t('password.show')"
         :aria-pressed="visible"
         @click="visible = !visible"
       >
